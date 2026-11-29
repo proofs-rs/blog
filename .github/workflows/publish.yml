@@ -5,6 +5,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Queue main pushes before building, so a slower older build cannot displace
+# a newer release waiting to deploy. PR builds have independent queues.
+concurrency:
+  group: blog-publish-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -35,9 +41,6 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
-    concurrency:
-      group: blog-pages
-      cancel-in-progress: false
     permissions:
       contents: read
       pages: write
