@@ -1,0 +1,58 @@
+name: Publish blog
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Hugo extended
+        run: |
+          archive=hugo_extended_0.152.2_linux-amd64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/gohugoio/hugo/releases/download/v0.152.2/$archive" -o "$RUNNER_TEMP/$archive"
+          cd "$RUNNER_TEMP"
+          echo "416bcfbdf5f68469ec9644dbe507da50fc21b94b69a125b059d64ed2cb4d8c27  $archive" | sha256sum -c -
+          tar -xzf "$archive" hugo
+          echo "HUGO=$RUNNER_TEMP/hugo" >> "$GITHUB_ENV"
+      - run: sh scripts/build.sh --environment production
+      - run: python3 scripts/check-feed.py
+      - run: echo "$GITHUB_SHA" > public/revision.txt
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: public
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: blog-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Check this build still matches main
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          echo "publish=$([ "$head" = "$GITHUB_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: actions/deploy-pages@v4
+        id: publish
+        if: steps.latest.outputs.publish == 'true'
