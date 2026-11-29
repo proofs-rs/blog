@@ -1,6 +1,6 @@
 +++
 title = "How Google's Anneal Uses lean-miri to Validate Its Rust Semantics"
-date = 2026-11-24T14:12:30Z
+date = 2026-11-29T00:00:00+09:00
 slug = "how-google-s-zerocopy-project-uses-lean-miri-to-verify-unsafe-rust"
 type = "posts"
 author = "Yuichi Nishiwaki"
